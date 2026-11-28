@@ -75,7 +75,7 @@
     <section class="mx-auto max-w-6xl px-4 pt-10 pb-16 sm:px-6 lg:px-8">
         <div class="mb-8 rounded-2xl border border-slate-200 bg-slate-50 p-5">
             <h2 class="font-bold text-slate-900">Start with a role worth applying for</h2>
-            <p class="mt-2 text-sm text-slate-600">See roles matched to your skills and review requirements before choosing membership. Employer identities remain hidden on the site.</p>
+            <p class="mt-2 text-sm text-slate-600">See roles matched to your skills and review requirements before choosing membership. Selected listings may include free application access.</p>
             <a href="{{ url('/match') }}" class="mt-3 inline-block text-sm font-bold text-[#3444da]">Find my matches for free &rarr;</a>
         </div>
         {{-- Flagship Offer Card --}}
@@ -104,6 +104,7 @@
                     <div class="mt-8 space-y-3">
                         <livewire:subscribe-button
                             :period="$selectedPlan"
+                            :open-checkout="$resumeCheckout"
                             :is-authed="(bool) $user"
                             :already-subscribed="(bool) $user?->subscribed"
                             :button-label="'Get Pro for '.$billingLabel.' (KES '.number_format($currentPlan['price_kes']).') →'"

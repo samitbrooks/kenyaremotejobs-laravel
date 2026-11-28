@@ -6,6 +6,7 @@
 // data — same reasoning as the original.
 
 return [
+    'free_application_test_percentage' => env('FREE_APPLICATION_TEST_PERCENTAGE', 10),
 
     // Comma-separated allowlist, e.g. ADMIN_EMAILS="owner@site.com,ops@site.com".
     // Render-time gating alone isn't a security boundary — every admin route

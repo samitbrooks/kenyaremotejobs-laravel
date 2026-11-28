@@ -97,7 +97,8 @@ class SubscriptionAndEarlyAccessTest extends TestCase
         $response->assertSee('Verified Direct Employer');
         $response->assertDontSee('Acme Global Corp');
         $response->assertSee('Continue to application site');
-        $response->assertSee('https://example.com/jobs/123');
+        $response->assertSee(route('jobs.apply', $job->id));
+        $this->get(route('jobs.apply', $job->id))->assertRedirect('https://example.com/jobs/123');
     }
 
     public function test_fresh_job_listing_displays_early_access_for_subscribed_users(): void
@@ -177,7 +178,8 @@ class SubscriptionAndEarlyAccessTest extends TestCase
         $proResponse->assertStatus(200);
         $proResponse->assertSee('Verified Direct Employer');
         $proResponse->assertSee('Apply Directly');
-        $proResponse->assertSee('https://kenyanfintech.com/careers/apply');
+        $proResponse->assertSee(route('jobs.apply', $employerJob->id));
+        $this->get(route('jobs.apply', $employerJob->id))->assertRedirect('https://kenyanfintech.com/careers/apply');
     }
 
     public function test_user_can_track_applications_in_crm(): void

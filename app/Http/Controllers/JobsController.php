@@ -3,10 +3,11 @@
 namespace App\Http\Controllers;
 
 use App\Models\JobListing;
-use App\Services\CreditsService;
+use App\Services\ProConversion;
 use App\Support\Audience;
 use App\Support\JobCategorySeo;
 use App\Support\Matching;
+use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 
 class JobsController extends Controller
@@ -137,7 +138,7 @@ class JobsController extends Controller
         ]);
     }
 
-    public function show(Request $request, string $id, CreditsService $credits)
+    public function show(Request $request, string $id, ProConversion $conversion)
     {
         $user = $request->user();
         $admin = (bool) $user?->isAdmin();
@@ -156,11 +157,18 @@ class JobsController extends Controller
         $isExpired = ! $admin && ! $job->isCurrentlyVisible();
 
         $isEarlyAccess = ! $isExpired && $job->isEarlyAccess();
-        $isEmployerDirect = $job->origin === 'employer';
-        $canApply = ! $isExpired && (bool) (
-            $user?->hasActiveAccess()
-            || ($user && $user->jobUnlocks()->where('job_listing_id', $job->id)->exists())
-        );
+        $hasAccess = $this->hasApplicationAccess($request, $job);
+        $isExperimentListing = ! $isExpired && $conversion->eligible($job);
+        $variant = $isExperimentListing ? $conversion->variant(! $hasAccess && ! $admin) : null;
+        $isFreeApplication = $variant === 'free';
+        $canApply = ! $isExpired && ($hasAccess || $isFreeApplication);
+
+        if (! $isExpired) {
+            $conversion->record('job_view');
+        }
+        if ($variant && ! $hasAccess) {
+            $conversion->record('experiment_view');
+        }
 
         $profile = Matching::profileFor($request->cookie(Matching::COOKIE_NAME), $request->user());
         $matchPercent = $profile ? Matching::computeMatchPercent($profile, $job->only(['tags', 'title', 'description'])) : null;
@@ -188,11 +196,43 @@ class JobsController extends Controller
         return view('jobs.show', [
             'job' => $job,
             'canApply' => $canApply,
+            'isFreeApplication' => $isFreeApplication,
             'isEarlyAccess' => $isEarlyAccess,
             'isExpired' => $isExpired,
             'matchPercent' => $matchPercent,
             'relatedJobs' => $relatedJobs,
             'isUnlocked' => $isUnlocked,
         ]);
+    }
+
+    public function apply(Request $request, string $id, ProConversion $conversion): RedirectResponse
+    {
+        $job = JobListing::findOrFail($id);
+        abort_unless($job->isCurrentlyVisible() || $request->user()?->isAdmin(), 404);
+
+        $isExperimentListing = $conversion->eligible($job) && $conversion->variant() !== null;
+        abort_unless(
+            $this->hasApplicationAccess($request, $job)
+                || ($isExperimentListing && $conversion->variant() === 'free'),
+            403,
+        );
+
+        $url = $job->directApplyUrl();
+        abort_unless(in_array(strtolower((string) parse_url($url, PHP_URL_SCHEME)), ['http', 'https'], true), 404);
+
+        $conversion->record('application_click');
+        if ($isExperimentListing) {
+            $conversion->record('experiment_click');
+        }
+
+        return redirect()->away($url, 302, ['Cache-Control' => 'private, no-store']);
+    }
+
+    private function hasApplicationAccess(Request $request, JobListing $job): bool
+    {
+        $user = $request->user();
+
+        return (bool) ($user?->hasActiveAccess()
+            || ($user && $user->jobUnlocks()->where('job_listing_id', $job->id)->exists()));
     }
 }

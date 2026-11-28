@@ -9,7 +9,7 @@
     $displayPlainDescription = $redactor->redactEmployerIdentity($plainDescription, $job->company);
     $hourly = \App\Support\SalaryEstimate::estimateHourlyUsd($job->annual_salary_usd, $job->salary);
     $hourlyFormatted = \App\Support\SalaryEstimate::formatHourly($hourly);
-    $displayCompany = '';
+    $displayCompany = $isFreeApplication ? $job->company : '';
     $title = $job->title." — Remote Job".($job->kenya_friendly ? ' (Kenya-Friendly)' : '');
     $preview = \App\Support\Format::truncate($plainDescription, 155);
 @endphp
@@ -37,7 +37,7 @@
             <div class="mb-4 rounded-2xl border border-[#c7ccfb] bg-[#eef0fe]/80 p-3.5 shadow-xs flex flex-wrap items-center justify-between gap-3">
                 <div class="flex items-center gap-2 text-xs text-slate-800 font-semibold">
                     <span class="inline-flex h-2 w-2 rounded-full bg-[#3444da] animate-pulse shrink-0"></span>
-                    <span><strong>24-Hour Free Pass Active:</strong> Access to application links and career tools. Employer identity stays hidden here. Expires in {{ auth()->user()->trialRemainingHuman() }}.</span>
+                    <span><strong>24-Hour Free Pass Active:</strong> Access to application links and career tools. Expires in {{ auth()->user()->trialRemainingHuman() }}.</span>
                 </div>
                 <a href="{{ route('pricing') }}" class="btn-pop rounded-lg bg-[#3444da] px-3.5 py-1 text-xs font-bold text-white hover:bg-[#2633bf] shadow-2xs transition">
                     Keep Access with Pro &rarr;
@@ -49,9 +49,12 @@
 
         <x-reveal>
             <div class="mt-4 flex items-start gap-4">
-                <x-company-logo :company="''" :size="64" />
+                <x-company-logo :company="$displayCompany" :size="64" />
                 <div class="min-w-0 flex-1">
                     <h1 class="text-2xl font-semibold sm:text-3xl text-slate-900 tracking-tight">{{ $job->title }}</h1>
+                    @if ($isFreeApplication)
+                        <p class="mt-1 font-semibold text-slate-700">{{ $displayCompany }}</p>
+                    @endif
                     <div class="flex items-center gap-2 mt-1.5 text-xs text-slate-500">
                         <span class="inline-flex items-center gap-1.5 font-semibold text-slate-700">
                             <x-icon name="shield" class="h-4 w-4 text-[#3444da]" />
@@ -158,7 +161,7 @@
             {{-- Full Role Description --}}
             <div class="mt-8 rounded-3xl border border-slate-200/80 bg-white p-6 sm:p-8 shadow-sm">
                 <h2 class="mb-4 font-bold text-slate-900 text-lg sm:text-xl">
-                    About this role (Direct Employer Details Protected)
+                    About this role
                 </h2>
                 @if (\App\Support\Language::looksNonEnglish($plainDescription))
                     <livewire:translate-toggle :text="$displayPlainDescription" :blocks="$descriptionBlocks" />
@@ -191,7 +194,9 @@
                     </div>
                 @elseif ($canApply)
                     <div class="rounded-3xl border border-slate-200/80 bg-white p-6 sm:p-10 text-center shadow-sm">
-                        @if ($job->origin === 'employer')
+                        @if ($isFreeApplication)
+                            <p class="mb-4 font-semibold text-[#3444da]">Free application</p>
+                        @elseif ($job->origin === 'employer')
                             <p class="mb-4 inline-flex items-center gap-1.5 rounded-full bg-[#eef0fe] border border-[#c7ccfb] px-4 py-1 text-xs font-bold text-[#3444da]">
                                 <x-icon.kenya-flag class="h-3.5 w-3.5 inline" /> Verified Direct Employer &middot; Pro Access Active
                             </p>
@@ -210,7 +215,7 @@
                         </p>
                         <div class="mt-6 flex flex-col sm:flex-row items-center justify-center gap-3">
                             <a
-                                href="{{ $job->directApplyUrl() }}"
+                                href="{{ route('jobs.apply', $job->id) }}"
                                 target="_blank"
                                 rel="noopener noreferrer"
                                 class="btn-pop inline-flex items-center justify-center gap-2 rounded-full bg-[#3444da] hover:bg-[#2633bf] px-8 py-3.5 text-center font-bold text-white shadow-md shadow-[#3444da]/20 transition"
@@ -218,7 +223,11 @@
                                 {{ $job->isDirectAts() ? 'Apply Directly' : 'Continue to application site' }} &#8599;
                             </a>
 
-                            <livewire:track-application-button :job-id="$job->id" />
+                            @if ($isFreeApplication && ! auth()->user()?->hasActiveAccess())
+                                <a href="{{ route('pricing') }}" class="text-sm font-bold text-[#3444da] underline">See Pro career tools</a>
+                            @else
+                                <livewire:track-application-button :job-id="$job->id" />
+                            @endif
                         </div>
                         <p class="mt-4 text-xs text-slate-400">
                             Verified for remote applicants in Kenya &middot; Remember to tailor your CV with our AI Copilot before submitting!

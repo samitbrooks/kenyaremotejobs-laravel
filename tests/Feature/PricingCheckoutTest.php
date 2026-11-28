@@ -80,12 +80,14 @@ class PricingCheckoutTest extends TestCase
 
     public function test_guest_checkout_preserves_selected_plan_through_login(): void
     {
+        $pricing = '/pricing?plan=yearly&checkout=1';
+        $account = '/account?'.http_build_query(['next' => $pricing]);
+
         Livewire::test('subscribe-button', ['period' => 'yearly'])
             ->call('promptCheckout')
-            ->assertRedirect('/account?next=/pricing?plan=yearly');
+            ->assertRedirect($account);
 
-        $this->get('/account?next=/pricing?plan=yearly')
-            ->assertViewHas('redirectTo', '/pricing?plan=yearly');
+        $this->get($account)->assertViewHas('redirectTo', $pricing);
         $this->assertDatabaseCount('payments', 0);
     }
 }

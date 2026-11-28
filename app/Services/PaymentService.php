@@ -56,11 +56,18 @@ class PaymentService
             throw new InvalidArgumentException("Invalid billing period: {$period}");
         }
 
+        $conversion = app(ProConversion::class);
+        $payload = ['period' => $period];
+        if (session()->has('pro_conversion.visitor') && ! $user->isAdmin()) {
+            $payload['conversion_visitor'] = $conversion->visitor();
+            $payload['conversion_variant'] = $conversion->variant();
+        }
+
         $payment = Payment::create([
             'user_id' => $user->id,
             'gateway' => config('payments.default'),
             'purpose' => 'subscription',
-            'payload' => ['period' => $period],
+            'payload' => $payload,
             'amount_kes' => $plans[$period]['price_kes'],
             'phone' => $phone,
             'status' => 'pending',

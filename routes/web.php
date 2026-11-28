@@ -38,6 +38,7 @@ Route::get('/trial/claim/{user}', [FreeTrialController::class, 'claimViaSignedLi
     ->middleware('signed');
 
 Route::get('/jobs', [JobsController::class, 'index'])->name('jobs.index');
+Route::get('/jobs/{id}/apply', [JobsController::class, 'apply'])->name('jobs.apply');
 Route::get('/jobs/{id}', [JobsController::class, 'show'])->name('jobs.show');
 
 Route::get('/remote-jobs/{slug}', [CategoryLandingController::class, 'show'])->name('jobs.category');

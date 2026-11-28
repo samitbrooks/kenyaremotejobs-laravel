@@ -2,6 +2,7 @@
 
 use App\Livewire\Concerns\HasPendingPayment;
 use App\Services\PaymentService;
+use App\Services\ProConversion;
 use Livewire\Component;
 
 new class extends Component
@@ -27,13 +28,15 @@ new class extends Component
         bool $alreadySubscribed = false,
         string $period = 'pro',
         string $phone = '',
-        ?string $buttonLabel = null
+        ?string $buttonLabel = null,
+        bool $openCheckout = false,
     ): void {
         $this->isAuthed = $isAuthed ?: auth()->check();
         $this->alreadySubscribed = $alreadySubscribed;
         $this->period = $period;
         $this->phone = $phone;
         $this->buttonLabel = $buttonLabel;
+        $this->showInput = $openCheckout && auth()->check();
     }
 
     protected function paymentRedirectTo(): string
@@ -50,8 +53,10 @@ new class extends Component
 
     public function promptCheckout(): void
     {
+        app(ProConversion::class)->record('checkout_start');
         if (! auth()->check()) {
-            $this->redirect('/account?next=/pricing?plan='.$this->period, navigate: false);
+            $pricing = route('pricing', ['plan' => $this->period, 'checkout' => 1], false);
+            $this->redirect(url('/account').'?'.http_build_query(['next' => $pricing]), navigate: false);
 
             return;
         }
