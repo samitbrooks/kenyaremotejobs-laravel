@@ -5,6 +5,14 @@
 
     RewriteEngine On
 
+    # Use the canonical public origin before serving assets or normalizing paths.
+    RewriteCond %{REQUEST_METHOD} ^(?:GET|HEAD)$
+    RewriteCond %{HTTP_HOST} ^www\.kenyaremotejobs\.com$ [NC,OR]
+    RewriteCond %{HTTP_HOST} ^kenyaremotejobs\.com$ [NC]
+    RewriteCond %{HTTP_HOST} ^www\.kenyaremotejobs\.com$ [NC,OR]
+    RewriteCond %{HTTPS} !=on
+    RewriteRule ^ https://kenyaremotejobs.com%{REQUEST_URI} [R=301,L]
+
     # Handle Authorization Header
     RewriteCond %{HTTP:Authorization} .
     RewriteRule .* - [E=HTTP_AUTHORIZATION:%{HTTP:Authorization}]
