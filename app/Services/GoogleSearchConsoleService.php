@@ -167,7 +167,8 @@ class GoogleSearchConsoleService
         ?string $startDate = null,
         ?string $endDate = null,
         array $dimensions = ['query'],
-        int $rowLimit = 25
+        int $rowLimit = 25,
+        ?string $pagePattern = null,
     ): array {
         $token = $this->getAccessToken();
         if (! $token) {
@@ -185,15 +186,30 @@ class GoogleSearchConsoleService
 
         $cacheKey = "gsc_analytics_{$site}_{$start}_{$end}_".implode('_', $dimensions)."_{$rowLimit}";
 
-        return Cache::remember($cacheKey, 3600, function () use ($token, $site, $start, $end, $dimensions, $rowLimit) {
+        if ($pagePattern !== null) {
+            $cacheKey .= '_'.hash('sha256', $pagePattern);
+        }
+
+        return Cache::remember($cacheKey, 3600, function () use ($token, $site, $start, $end, $dimensions, $rowLimit, $pagePattern) {
             try {
                 $endpoint = self::API_BASE."/sites/{$site}/searchAnalytics/query";
-                $response = Http::withToken($token)->post($endpoint, [
+                $payload = [
                     'startDate' => $start,
                     'endDate' => $end,
                     'dimensions' => $dimensions,
                     'rowLimit' => $rowLimit,
-                ]);
+                    'dataState' => 'final',
+                ];
+
+                if ($pagePattern !== null) {
+                    $payload['dimensionFilterGroups'] = [['filters' => [[
+                        'dimension' => 'page',
+                        'operator' => 'includingRegex',
+                        'expression' => $pagePattern,
+                    ]]]];
+                }
+
+                $response = Http::withToken($token)->post($endpoint, $payload);
 
                 if ($response->successful()) {
                     $data = $response->json();

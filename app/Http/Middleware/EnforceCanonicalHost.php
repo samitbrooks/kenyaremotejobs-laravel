@@ -8,23 +8,17 @@ use Symfony\Component\HttpFoundation\Response;
 
 class EnforceCanonicalHost
 {
-    /**
-     * Redirect www domain requests to the canonical apex domain with 301 Permanent Redirect.
-     * Prevents split rankings, canonical mismatches in Google Search Console, and duplicate indexing.
-     *
-     * @param  Closure(Request): (Response)  $next
-     */
+    private const HOST = 'kenyaremotejobs.com';
+
+    /** @param Closure(Request): (Response) $next */
     public function handle(Request $request, Closure $next): Response
     {
         $host = $request->getHost();
+        $canonicalHost = self::HOST;
 
-        // Redirect www.kenyaremotejobs.com -> kenyaremotejobs.com (or any www.* subdomain)
-        if (str_starts_with($host, 'www.')) {
-            $canonicalHost = substr($host, 4);
-            $scheme = $request->isSecure() ? 'https' : $request->getScheme();
-            $targetUrl = "{$scheme}://{$canonicalHost}".$request->getRequestUri();
-
-            return redirect()->away($targetUrl, 301);
+        if (in_array($host, [$canonicalHost, "www.{$canonicalHost}"], true)
+            && ($host !== $canonicalHost || ! $request->isSecure())) {
+            return redirect()->away("https://{$canonicalHost}".$request->getRequestUri(), $request->isMethodSafe() ? 301 : 308);
         }
 
         return $next($request);

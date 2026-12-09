@@ -2,15 +2,20 @@
 
 namespace Tests\Feature;
 
+use App\Jobs\NotifyGoogleOfRemovedJob;
 use App\Mail\MarketingEmail;
 use App\Models\JobListing;
 use App\Models\User;
 use App\Services\BulkMailer;
+use App\Services\GoogleIndexingService;
+use App\Services\GoogleSearchConsoleService;
 use App\Services\PaymentService;
 use Database\Seeders\SeoPillarContentSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\URL;
+use RuntimeException;
 use Tests\TestCase;
 
 class SeoEngineTest extends TestCase
@@ -141,6 +146,70 @@ class SeoEngineTest extends TestCase
         $response->assertSee('Explore Other Remote Roles in Kenya');
     }
 
+    public function test_priority_categories_show_only_current_kenya_friendly_matches(): void
+    {
+        foreach ([
+            'ai-rater' => ['AI Training Specialist', true, now(), ['students']],
+            'closed-ai-rater' => ['AI Trainer for Science', true, now()->subDays(60), ['students']],
+            'restricted-ai-rater' => ['AI Trainer for Biology', false, now(), ['students']],
+            'unrelated-job' => ['Senior Backend Engineer', true, now(), []],
+        ] as $id => [$title, $isKenyaFriendly, $postedAt, $audiences]) {
+            JobListing::create([
+                'id' => $id,
+                'source_name' => 'manual',
+                'source_id' => $id,
+                'source_url' => 'https://example.com/'.$id,
+                'title' => $title,
+                'company' => 'Example Company',
+                'description' => 'Our company also has an AI training and customer support team.',
+                'tags' => [],
+                'location' => 'Worldwide',
+                'remote_type' => 'Remote',
+                'kenya_friendly' => $isKenyaFriendly,
+                'kenya_score' => $isKenyaFriendly ? 90 : 0,
+                'kenya_reasons' => [],
+                'audience_segments' => $audiences,
+                'posted_at' => $postedAt,
+            ]);
+        }
+
+        foreach (['ai-training-annotation-kenya', 'student-jobs-kenya'] as $slug) {
+            $this->get('/remote-jobs/'.$slug)->assertOk()
+                ->assertSee('AI Training Specialist')
+                ->assertDontSee('AI Trainer for Science')
+                ->assertDontSee('AI Trainer for Biology')
+                ->assertDontSee('Senior Backend Engineer');
+        }
+
+        $this->get('/remote-jobs/customer-support-kenya')->assertOk()
+            ->assertSee('There are no open Customer Support listings right now')
+            ->assertDontSee('Senior Backend Engineer');
+    }
+
+    public function test_low_value_job_variants_and_duplicate_landing_pages_use_the_intended_indexing_signals(): void
+    {
+        $this->get('/jobs?q=missing-search-term')->assertOk()->assertSee('content="noindex, follow"', false);
+        $this->get('/jobs?page=99999')->assertNotFound();
+        $this->get('/remote-jobs/student-jobs-kenya?page=0')->assertNotFound();
+        $this->get('/remote-jobs/online-jobs-for-students-kenya')->assertMovedPermanently()
+            ->assertRedirect('/remote-jobs/student-jobs-kenya');
+        $this->get('/jobs?audience=students')->assertOk()
+            ->assertSee('<link rel="canonical" href="'.route('jobs.category', ['slug' => 'student-jobs-kenya']).'">', false);
+        $this->get('/collections/entry-level-remote-jobs-kenya')->assertOk()
+            ->assertSee('<link rel="canonical" href="'.route('jobs.category', ['slug' => 'entry-level-kenya']).'">', false);
+        $this->get('/sitemap.xml')->assertOk()
+            ->assertDontSee('/remote-jobs/online-jobs-for-students-kenya', false)
+            ->assertDontSee('/collections/entry-level-remote-jobs-kenya', false);
+    }
+
+    public function test_public_http_and_www_job_urls_redirect_directly_to_https(): void
+    {
+        foreach (['http://kenyaremotejobs.com', 'http://www.kenyaremotejobs.com', 'https://www.kenyaremotejobs.com'] as $origin) {
+            $this->get($origin.'/jobs?audience=students')->assertMovedPermanently()
+                ->assertRedirect('https://kenyaremotejobs.com/jobs?audience=students');
+        }
+    }
+
     public function test_programmatic_category_returns_404_for_invalid_slug(): void
     {
         $response = $this->get('/remote-jobs/non-existent-category-slug');
@@ -211,7 +280,7 @@ class SeoEngineTest extends TestCase
         $response->assertSee('7 Warning Signs of Online Job Scams in Kenya');
     }
 
-    public function test_job_detail_page_has_canonical_and_job_posting_schema(): void
+    public function test_gated_job_detail_has_canonical_without_job_posting_schema(): void
     {
         $job = JobListing::create([
             'id' => 'test-job-seo-123',
@@ -236,8 +305,8 @@ class SeoEngineTest extends TestCase
         $response = $this->withHeaders(['User-Agent' => 'Googlebot/2.1 (+http://www.google.com/bot.html)'])->get('/jobs/'.$job->id);
 
         $response->assertStatus(200);
-        $response->assertSee('JobPosting', false);
-        $response->assertSee('directApply', false);
+        $response->assertDontSee('"@type":"JobPosting"', false);
+        $response->assertDontSee('"directApply":true', false);
         $response->assertSee('<link rel="canonical"', false);
         $response->assertSee('/jobs/'.$job->id, false);
     }
@@ -281,6 +350,7 @@ class SeoEngineTest extends TestCase
 
         $response->assertStatus(410);
         $response->assertSee('This Job Posting Has Closed or Expired');
+        $response->assertSee('/remote-jobs/ai-training-annotation-kenya', false);
         $response->assertSee('content="noindex, follow"', false);
     }
 
@@ -607,6 +677,47 @@ class SeoEngineTest extends TestCase
 
         $user->refresh();
         $this->assertTrue($user->hasSurveyAccess());
+    }
+
+    public function test_search_console_comparison_requests_two_complete_periods_and_separates_page_groups(): void
+    {
+        $this->travelTo(now()->setDate(2026, 12, 9)->setTime(18, 0));
+        $this->partialMock(GoogleSearchConsoleService::class, function ($service): void {
+            $service->shouldReceive('isConfigured')->andReturn(true);
+            $service->shouldReceive('getAccessToken')->andReturn('test-token');
+        });
+
+        Http::preventStrayRequests();
+        Http::fake([
+            'https://searchconsole.googleapis.com/webmasters/*' => Http::response([
+                'rows' => [['clicks' => 12, 'impressions' => 100, 'position' => 5]],
+            ]),
+        ]);
+
+        $this->artisan('seo:gsc-report --compare --days=7')
+            ->expectsOutput('Previous: 2026-11-23 to 2026-11-29')
+            ->expectsOutput('Current: 2026-11-30 to 2026-12-06')
+            ->expectsOutputToContain('Individual job listings')
+            ->assertSuccessful();
+
+        Http::assertSentCount(14);
+        Http::assertSent(fn ($request): bool => $request['startDate'] === '2026-11-30'
+            && $request['dataState'] === 'final'
+            && $request['dimensions'] === []
+            && str_contains($request['dimensionFilterGroups'][0]['filters'][0]['expression'] ?? '', '/jobs/[^/?]+'));
+    }
+
+    public function test_job_removal_notification_retries_a_transient_google_failure(): void
+    {
+        config(['site.url' => 'https://kenyaremotejobs.com']);
+        $indexing = $this->mock(GoogleIndexingService::class);
+        $indexing->shouldReceive('isConfigured')->once()->andReturn(true);
+        $indexing->shouldReceive('publishUrl')->once()
+            ->with('https://kenyaremotejobs.com/jobs/removed-job', 'URL_DELETED')
+            ->andReturn(['success' => false, 'status' => 429, 'message' => 'Rate limited']);
+
+        $this->expectException(RuntimeException::class);
+        (new NotifyGoogleOfRemovedJob('removed-job'))->handle($indexing);
     }
 
     public function test_seo_gsc_sitemap_command_fails_gracefully_when_unconfigured(): void

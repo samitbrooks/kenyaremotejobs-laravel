@@ -1,7 +1,9 @@
 <x-layouts.app
     :title="$collection['title']"
     :description="$collection['meta_description']"
-    :canonical="url('/collections/'.$collection['slug'])"
+    :canonical="$collection['slug'] === 'entry-level-remote-jobs-kenya'
+        ? route('jobs.category', ['slug' => 'entry-level-kenya'])
+        : route('collections.show', ['slug' => $collection['slug']])"
 >
     <script type="application/ld+json">{!! \App\Support\Seo::collectionPageJsonLd($collection, $jobs) !!}</script>
     <div class="mx-auto max-w-6xl px-4 py-12 sm:px-6">

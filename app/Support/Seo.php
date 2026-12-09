@@ -31,32 +31,25 @@ class Seo
         'volunteer' => 'VOLUNTEER',
     ];
 
-    // Google requires validThrough for JobPosting rich results. The source
-    // APIs don't provide an expiry, so we estimate one — long enough that
-    // active postings don't get flagged expired, short enough not to
-    // mislead crawlers.
-    private const ESTIMATED_LISTING_LIFETIME_DAYS = 60;
-
-    /**
-     * Every field here must match what an anonymous crawler/visitor actually
-     * sees on the page, or it counts as cloaking under Google's guidelines.
-     * The full description is shown to everyone regardless of payment, but
-     * the employer's identity stays withheld for a non-employer listing
-     * until someone unlocks it — both the description text (which can
-     * name-drop the employer on its own) and hiringOrganization.name have to
-     * reflect that.
-     */
-    public static function jobPostingJsonLd(JobListing $job): string
+    public static function jobPostingJsonLd(JobListing $job, bool $isFreeApplication): ?string
     {
-        $at = '@';
-        $redactor = app(Redactor::class);
-        $plainDescription = $redactor->redactEmployerIdentity(Format::stripHtml($job->description ?? ''), $job->company);
+        if (! $isFreeApplication || ! $job->isCurrentlyVisible() || ! $job->kenya_friendly
+            || blank($job->company) || blank($job->description) || ! $job->isDirectAts()) {
+            return null;
+        }
 
-        $hiringOrg = [
-            $at.'type' => 'Organization',
-            'name' => 'Verified Direct Employer',
-            'sameAs' => config('site.url'),
-        ];
+        $location = trim($job->location);
+        $employmentTerms = $job->remote_type ?? '';
+        $worldwide = preg_match('/^(worldwide|global|anywhere|remote \(global\))$/i', $location) === 1;
+        $fullyRemote = $worldwide || preg_match('/\b(fully remote|100% remote|remote only)\b/i', "{$location} {$employmentTerms}") === 1;
+        $kenyaLocation = preg_match('/^(kenya|nairobi(?:, kenya)?|remote[ ,–-]+kenya|kenya \(remote\))$/i', $location) === 1;
+
+        if (! $fullyRemote || (! $worldwide && ! $kenyaLocation)) {
+            return null;
+        }
+
+        $at = '@';
+        $plainDescription = app(Redactor::class)->redactEmployerIdentity(Format::stripHtml($job->description), $job->company);
 
         $data = [
             $at.'context' => 'https://schema.org',
@@ -69,27 +62,17 @@ class Seo
                 'value' => $job->id,
             ],
             'datePosted' => $job->posted_at->toIso8601String(),
-            'validThrough' => $job->posted_at->copy()->addDays(self::ESTIMATED_LISTING_LIFETIME_DAYS)->toIso8601String(),
-            'employmentType' => self::EMPLOYMENT_TYPE_MAP[strtolower(str_replace(' ', '_', trim($job->remote_type ?? '')))] ?? 'OTHER',
-            'hiringOrganization' => $hiringOrg,
+            'employmentType' => self::EMPLOYMENT_TYPE_MAP[strtolower(str_replace(' ', '_', trim($employmentTerms)))] ?? 'OTHER',
+            'hiringOrganization' => [
+                $at.'type' => 'Organization',
+                'name' => $job->company,
+            ],
             'jobLocationType' => 'TELECOMMUTE',
-            // Every job on this board is pitched to a Kenya-based audience, so
-            // Kenya is always a valid applicant location even when the
-            // underlying listing is open more broadly.
-            'applicantLocationRequirements' => [
-                $at.'type' => 'Country',
-                'name' => 'Kenya',
-            ],
-            'jobLocation' => [
-                $at.'type' => 'Place',
-                'address' => [
-                    $at.'type' => 'PostalAddress',
-                    'addressCountry' => 'Kenya',
-                ],
-            ],
             'directApply' => true,
             'url' => config('site.url').'/jobs/'.$job->id,
         ];
+
+        $data['applicantLocationRequirements'] = [$at.'type' => 'Country', 'name' => 'Kenya'];
 
         // Only present for sources with confirmed-currency structured salary
         // data — never a derived/estimated figure, since Google's

@@ -123,11 +123,12 @@ class JobListing extends Model
 
     public function accessibilityScore(): int
     {
-        $score = $this->isAccessibleOnlineWork() ? 100 : 0;
+        $isAccessible = $this->isAccessibleOnlineWork();
+        $score = $isAccessible ? 100 : 0;
         if (preg_match('/\b(senior|lead|principal|staff|director|head of|architect|chief|expert)\b/i', $this->title)) {
             $score -= 150;
         }
-        if (! $this->isAccessibleOnlineWork() && preg_match('/\b(ph\.?d|doctorate|doctoral|masters? degree)\b/i', strip_tags($this->description ?? ''))) {
+        if (! $isAccessible && preg_match('/\b(ph\.?d|doctorate|doctoral|masters? degree)\b/i', strip_tags($this->description ?? ''))) {
             $score -= 100;
         }
         if ($this->isDirectAts()) {

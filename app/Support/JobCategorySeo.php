@@ -32,7 +32,7 @@ class JobCategorySeo
                 'intro' => 'International companies in the US, UK, and Europe actively hire remote customer support and client success representatives in Kenya due to strong English fluency, cultural empathy, and favorable East Africa Time (EAT) timezone overlap. These roles range from live chat agents to technical customer success managers.',
                 'keywords' => 'remote customer support jobs kenya, customer service work from home kenya, remote helpdesk jobs nairobi, online support jobs kenya',
                 'salary_range' => '$1,200 - $3,500 / month (~KES 155,000 - 450,000)',
-                'search_terms' => ['support', 'customer', 'success', 'client', 'helpdesk', 'service', 'representative'],
+                'search_terms' => ['customer support', 'customer service', 'customer success', 'client support', 'client success', 'helpdesk', 'help desk', 'chat support', 'technical support', 'support specialist', 'support agent'],
                 'faqs' => [
                     [
                         'question' => 'What skills do I need for remote customer support jobs from Kenya?',
@@ -185,7 +185,7 @@ class JobCategorySeo
                 'intro' => 'Breaking into international remote work does not always require years of experience. We curate remote positions that offer on-the-job training, entry-level customer support, basic moderation, data labeling, and junior administrative roles suitable for recent graduates and career switchers.',
                 'keywords' => 'entry level remote jobs kenya, online jobs for students kenya, remote work no experience kenya, junior remote jobs nairobi',
                 'salary_range' => '$600 - $1,500 / month (~KES 78,000 - 195,000)',
-                'search_terms' => ['junior', 'entry level', 'trainee', 'intern', 'assistant', 'support'],
+                'search_terms' => ['junior', 'entry level', 'entry-level', 'trainee', 'internship', ' intern', 'graduate program', 'no experience required'],
                 'faqs' => [
                     [
                         'question' => 'Can university students in Kenya apply for remote jobs?',
@@ -243,14 +243,14 @@ class JobCategorySeo
             'ai-training-annotation-kenya' => [
                 'slug' => 'ai-training-annotation-kenya',
                 'name' => 'AI Training & Annotation',
-                'title' => 'Remote AI Data Annotation & Training Jobs in Kenya (2026)',
+                'title' => 'AI Training and Data Annotation Jobs in Kenya',
                 'h1' => 'Remote AI Training, Data Annotation & Prompt Engineering Jobs in Kenya',
-                'meta_description' => 'Discover legitimate remote AI data labeling, RLHF prompt evaluation, and model training positions for Kenyans. Reliable USD payouts to PayPal, Payoneer and M-Pesa.',
+                'meta_description' => 'Browse remote AI training and data annotation jobs open to applicants in Kenya, including data labeling, search evaluation and AI response rating.',
                 'badge' => 'AI Training & Annotation',
                 'intro' => 'With the global boom in Large Language Models (LLMs), leading international AI research labs and model training platforms actively hire thousands of Kenyan specialists for RLHF (Reinforcement Learning from Human Feedback), prompt evaluation, coding model tutoring, and domain-specific dataset labeling.',
                 'keywords' => 'ai training jobs kenya, rlhf remote jobs kenya, data annotation jobs nairobi, remote ai trainer kenya, prompt engineer remote kenya',
                 'salary_range' => '$800 - $2,500 / month (~KES 100,000 - 325,000)',
-                'search_terms' => ['ai', 'annotation', 'labeling', 'prompt', 'rlhf', 'evaluator', 'machine learning', 'data trainer'],
+                'search_terms' => ['ai train', 'ai evaluator', 'ai tutor', 'annotation', 'annotator', 'data label', 'data labell', 'prompt evaluat', 'rlhf', 'model evaluat', 'search rater', 'search evaluat', 'data trainer'],
                 'faqs' => [
                     [
                         'question' => 'What is AI data annotation and RLHF work in Kenya?',

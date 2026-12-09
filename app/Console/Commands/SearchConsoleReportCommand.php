@@ -7,7 +7,7 @@ use Illuminate\Console\Attributes\Description;
 use Illuminate\Console\Attributes\Signature;
 use Illuminate\Console\Command;
 
-#[Signature('seo:gsc-report {--site= : Search Console site URL property (default from config)} {--days=28 : Days back to analyze} {--limit=20 : Number of top queries to display}')]
+#[Signature('seo:gsc-report {--site= : Search Console site URL property (default from config)} {--days=28 : Days back to analyze} {--limit=20 : Number of top queries to display} {--compare : Compare category and listing performance with the prior period}')]
 #[Description('Fetch Google Search Console performance analytics (clicks, impressions, CTR, position, queries)')]
 class SearchConsoleReportCommand extends Command
 {
@@ -24,6 +24,10 @@ class SearchConsoleReportCommand extends Command
             $this->line('Ensure storage/app/google-indexing-key.json exists or GOOGLE_INDEXING_CREDENTIALS is set in .env.');
 
             return self::FAILURE;
+        }
+
+        if ($this->option('compare')) {
+            return $this->comparePeriods($gsc, $siteUrl, $days);
         }
 
         $startDate = now()->subDays($days + 2)->format('Y-m-d');
@@ -76,6 +80,56 @@ class SearchConsoleReportCommand extends Command
         } else {
             $this->line('No query rows returned for this period yet.');
         }
+
+        return self::SUCCESS;
+    }
+
+    private function comparePeriods(GoogleSearchConsoleService $gsc, string $siteUrl, int $days): int
+    {
+        $end = today('America/Los_Angeles')->toImmutable()->subDays(3);
+        $start = $end->subDays($days - 1);
+        $previousStart = $start->subDays($days);
+        $previousEnd = $start->subDay();
+
+        $this->line("Previous: {$previousStart->toDateString()} to {$previousEnd->toDateString()}");
+        $this->line("Current: {$start->toDateString()} to {$end->toDateString()}");
+
+        $urlOrigin = '^https?://[^/]+';
+        $segments = [
+            'Entire property' => null,
+            'Category and collection pages' => $urlOrigin.'/(remote-jobs|collections)/[^/?]+',
+            'Individual job listings' => $urlOrigin.'/jobs/[^/?]+',
+            'Entry-level jobs' => $urlOrigin.'/remote-jobs/entry-level-kenya/?([?#]|$)',
+            'Customer support jobs' => $urlOrigin.'/remote-jobs/customer-support-kenya/?([?#]|$)',
+            'Student jobs' => $urlOrigin.'/(remote-jobs/(student-jobs-kenya|online-jobs-for-students-kenya)/?([?#]|$)|jobs/?\?([^#]*&)?audience=students(&|#|$))',
+            'AI training and data annotation' => $urlOrigin.'/remote-jobs/ai-training-annotation-kenya/?([?#]|$)',
+        ];
+        $rows = [];
+
+        foreach ($segments as $label => $pagePattern) {
+            $previous = $gsc->queryAnalytics($siteUrl, $previousStart->toDateString(), $previousEnd->toDateString(), [], 1, $pagePattern);
+            $current = $gsc->queryAnalytics($siteUrl, $start->toDateString(), $end->toDateString(), [], 1, $pagePattern);
+
+            if (! $previous['success'] || ! $current['success']) {
+                $this->error($label.': '.($previous['message'] ?? $current['message'] ?? 'Unable to retrieve Search Console data.'));
+
+                return self::FAILURE;
+            }
+
+            $before = $previous['totals'];
+            $after = $current['totals'];
+            $rows[] = [
+                $label,
+                $before['clicks'],
+                $after['clicks'],
+                sprintf('%+d', $after['clicks'] - $before['clicks']),
+                $before['impressions'],
+                $after['impressions'],
+                sprintf('%+d', $after['impressions'] - $before['impressions']),
+            ];
+        }
+
+        $this->table(['Pages', 'Prior clicks', 'Clicks', 'Change', 'Prior impressions', 'Impressions', 'Change'], $rows);
 
         return self::SUCCESS;
     }

@@ -19,14 +19,14 @@
                 <a href="{{ url('/jobs') }}" class="btn-pop rounded-full bg-[#3444da] px-5 py-2.5 text-xs sm:text-sm font-bold text-white shadow-md shadow-[#3444da]/20 hover:bg-[#2633bf] transition">
                     Browse All Live Remote Jobs &rarr;
                 </a>
-                <a href="{{ url('/remote-jobs/writing-content-kenya') }}" class="rounded-full bg-white border border-slate-200/80 px-4 py-2 text-xs sm:text-sm font-semibold text-slate-700 hover:border-[#3444da] hover:text-[#3444da] transition shadow-2xs">
-                    Writing &amp; Content
+                <a href="{{ route('jobs.category', ['slug' => 'ai-training-annotation-kenya']) }}" class="rounded-full bg-white border border-slate-200/80 px-4 py-2 text-xs sm:text-sm font-semibold text-slate-700 hover:border-[#3444da] hover:text-[#3444da] transition shadow-2xs">
+                    AI Training &amp; Data Annotation
                 </a>
                 <a href="{{ url('/remote-jobs/customer-support-kenya') }}" class="rounded-full bg-white border border-slate-200/80 px-4 py-2 text-xs sm:text-sm font-semibold text-slate-700 hover:border-[#3444da] hover:text-[#3444da] transition shadow-2xs">
                     Customer Support
                 </a>
-                <a href="{{ url('/remote-jobs/virtual-assistant-kenya') }}" class="rounded-full bg-white border border-slate-200/80 px-4 py-2 text-xs sm:text-sm font-semibold text-slate-700 hover:border-[#3444da] hover:text-[#3444da] transition shadow-2xs">
-                    Virtual Assistant
+                <a href="{{ route('jobs.category', ['slug' => 'entry-level-kenya']) }}" class="rounded-full bg-white border border-slate-200/80 px-4 py-2 text-xs sm:text-sm font-semibold text-slate-700 hover:border-[#3444da] hover:text-[#3444da] transition shadow-2xs">
+                    Entry-Level Jobs
                 </a>
             </div>
         </div>

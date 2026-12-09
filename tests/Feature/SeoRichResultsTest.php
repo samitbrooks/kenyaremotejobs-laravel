@@ -96,11 +96,13 @@ class SeoRichResultsTest extends TestCase
 
     public function test_job_detail_page_has_valid_job_posting_and_breadcrumb_rich_results(): void
     {
+        config(['jobs.free_application_test_percentage' => 100]);
+
         $job = JobListing::create([
             'id' => 'test-rich-results-job',
             'source_name' => 'direct',
             'source_id' => '1001',
-            'source_url' => 'https://example.com/apply',
+            'source_url' => 'https://jobs.ashbyhq.com/automattic/1001',
             'title' => 'Senior Laravel Engineer',
             'company' => 'Automattic',
             'description' => '<p>Exciting remote opportunity open to developers in Kenya.</p>',
@@ -113,7 +115,7 @@ class SeoRichResultsTest extends TestCase
             'kenya_score' => 95,
             'kenya_reasons' => ['Remote Worldwide - Kenya eligible'],
             'audience_segments' => ['tech'],
-            'origin' => 'employer',
+            'origin' => 'synced',
             'tier' => 'featured',
         ]);
 
@@ -124,7 +126,9 @@ class SeoRichResultsTest extends TestCase
         $response->assertSee('"jobLocationType":"TELECOMMUTE"', false);
         $response->assertSee('"employmentType":"FULL_TIME"', false);
         $response->assertSee('"applicantLocationRequirements"', false);
-        $response->assertSee('"jobLocation"', false);
+        $response->assertSee('"name":"Automattic"', false);
+        $response->assertDontSee('"jobLocation"', false);
+        $response->assertDontSee('"validThrough"', false);
         $response->assertSee('"directApply":true', false);
         $response->assertSee('"@type":"BreadcrumbList"', false);
     }
@@ -217,7 +221,7 @@ class SeoRichResultsTest extends TestCase
         $response2->assertSee($key, false);
     }
 
-    public function test_job_posting_json_ld_schema_reflects_actual_company_for_synced_jobs(): void
+    public function test_gated_synced_jobs_do_not_reveal_employer_identity_in_job_markup(): void
     {
         $job = JobListing::create([
             'id' => 'synced-schema-job',
@@ -242,8 +246,7 @@ class SeoRichResultsTest extends TestCase
         $response = $this->get('/jobs/'.$job->id);
         $response->assertStatus(200);
 
-        // Ensures schema matches masked HTML and protects employer identity
-        $response->assertSee('"name":"Verified Direct Employer"', false);
+        $response->assertDontSee('"@type":"JobPosting"', false);
         $response->assertDontSee('"name":"GitLab"', false);
     }
 }

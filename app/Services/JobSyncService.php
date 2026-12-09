@@ -2,6 +2,7 @@
 
 namespace App\Services;
 
+use App\Jobs\NotifyGoogleOfRemovedJob;
 use App\Models\HiddenJob;
 use App\Models\JobListing;
 use App\Models\SyncMeta;
@@ -23,6 +24,7 @@ use App\Support\KenyaRelevance;
 use App\Support\Mojibake;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 use Throwable;
 
@@ -177,39 +179,32 @@ class JobSyncService
             );
         }
 
-        JobListing::where('origin', 'synced')->where(function (Builder $query): void {
-            $query->where('id', 'like', 'student--%')->orWhere('id', 'like', 'turing--wt-%');
-        })->delete();
+        $obsoleteJobs = JobListing::where('origin', 'synced')->where(function (Builder $query) use ($pruneMissing, $keepIds): void {
+            $query->where('id', 'like', 'student--%')->orWhere('id', 'like', 'turing--wt-%')
+                ->orWhere(fn (Builder $clipboard) => $clipboard->where('id', 'like', 'ashby-clipboard--%')->where('kenya_friendly', false));
 
-        JobListing::where('origin', 'synced')->where('id', 'like', 'ashby-clipboard--%')
-            ->where('kenya_friendly', false)->delete();
+            if ($pruneMissing) {
+                $query->orWhere(function (Builder $missing) use ($keepIds): void {
+                    $missing->whereNotIn('id', $keepIds)->where(function (Builder $stale): void {
+                        $stale->whereNull('last_seen_at')->orWhere('last_seen_at', '<', now()->subHours(36));
+                    });
+                });
+            }
+        });
 
-        if (! $pruneMissing) {
-            return;
-        }
+        $notifyGoogle = app(GoogleIndexingService::class)->isConfigured()
+            && str_starts_with(config('site.url'), 'https://');
 
-        $deletedIds = JobListing::where('origin', 'synced')->whereNotIn('id', $keepIds)
-            ->where(function (Builder $query): void {
-                $query->whereNull('last_seen_at')->orWhere('last_seen_at', '<', now()->subHours(36));
-            })->pluck('id');
+        $obsoleteJobs->select('id')->chunkById(250, function (Collection $jobs) use ($notifyGoogle): void {
+            DB::transaction(function () use ($jobs, $notifyGoogle): void {
+                JobListing::whereKey($jobs->modelKeys())->where('origin', 'synced')->delete();
 
-        if ($deletedIds->isNotEmpty()) {
-            $indexingService = app(GoogleIndexingService::class);
-            if ($indexingService->isConfigured()) {
-                $urlPrefix = str_starts_with(config('site.url'), 'http://localhost')
-                    ? 'https://kenyaremotejobs.com'
-                    : config('site.url');
-
-                foreach ($deletedIds->take(50) as $deletedId) {
-                    try {
-                        $indexingService->publishUrl("{$urlPrefix}/jobs/{$deletedId}", 'URL_DELETED');
-                    } catch (Throwable $e) {
-                        Log::warning('[job-sync] failed notifying Google Indexing of deleted URL', ['id' => $deletedId, 'error' => $e->getMessage()]);
+                if ($notifyGoogle) {
+                    foreach ($jobs->modelKeys() as $listingId) {
+                        NotifyGoogleOfRemovedJob::dispatch($listingId)->afterCommit();
                     }
                 }
-            }
-
-            JobListing::whereIn('id', $deletedIds)->delete();
-        }
+            });
+        });
     }
 }

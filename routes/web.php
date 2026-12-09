@@ -42,9 +42,9 @@ Route::get('/jobs/{id}/apply', [JobsController::class, 'apply'])->name('jobs.app
 Route::get('/jobs/{id}', [JobsController::class, 'show'])->name('jobs.show');
 
 Route::get('/remote-jobs/{slug}', [CategoryLandingController::class, 'show'])->name('jobs.category');
-Route::redirect('/students', '/remote-jobs/student-jobs-kenya');
-Route::redirect('/campus', '/remote-jobs/student-jobs-kenya');
-Route::redirect('/student-jobs', '/remote-jobs/student-jobs-kenya');
+Route::permanentRedirect('/students', '/remote-jobs/student-jobs-kenya');
+Route::permanentRedirect('/campus', '/remote-jobs/student-jobs-kenya');
+Route::permanentRedirect('/student-jobs', '/remote-jobs/student-jobs-kenya');
 
 Route::get('/companies', [CompanyController::class, 'index'])->name('companies.index');
 Route::get('/companies/{slug}', [CompanyController::class, 'show'])->name('companies.show');

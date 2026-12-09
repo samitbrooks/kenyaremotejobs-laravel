@@ -31,7 +31,7 @@ class SitemapController extends Controller
             ['loc' => "{$url}/about", 'changefreq' => 'monthly', 'priority' => '0.3'],
         ];
 
-        $categoryRoutes = collect(JobCategorySeo::all())->map(fn (array $cat) => [
+        $categoryRoutes = collect(JobCategorySeo::all())->except('online-jobs-for-students-kenya')->map(fn (array $cat) => [
             'loc' => "{$url}/remote-jobs/{$cat['slug']}",
             'changefreq' => 'daily',
             'priority' => '0.8',
@@ -43,7 +43,7 @@ class SitemapController extends Controller
             'priority' => '0.8',
         ])->values()->all();
 
-        $collectionRoutes = collect(JobCollectionSeo::all())->map(fn (array $col) => [
+        $collectionRoutes = collect(JobCollectionSeo::all())->except('entry-level-remote-jobs-kenya')->map(fn (array $col) => [
             'loc' => "{$url}/collections/{$col['slug']}",
             'changefreq' => 'daily',
             'priority' => '0.8',

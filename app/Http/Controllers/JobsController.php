@@ -26,7 +26,8 @@ class JobsController extends Controller
         $audience = in_array($request->query('audience'), Audience::ORDER, true)
             ? $request->query('audience')
             : null;
-        $page = max(1, (int) $request->query('page', 1));
+        $page = filter_var($request->query('page', 1), FILTER_VALIDATE_INT);
+        abort_if($page === false || $page < 1, 404);
 
         // 301 permanent redirect category queries to their dedicated programmatic SEO landing page
         // (Transfers search impressions, resolves canonical clash, and boosts organic rankings)
@@ -83,13 +84,13 @@ class JobsController extends Controller
         }
         $total = $candidates->count();
         $totalPages = max(1, (int) ceil($total / self::PAGE_SIZE));
-        $page = min($page, $totalPages);
+        abort_if($page > $totalPages, 404);
 
         $ranked = $sortByMatch
             ? $candidates->sortByDesc(fn (JobListing $job): int => Matching::computeMatchPercent($profile, $job->only(['tags', 'title', 'description'])))
-            : $candidates->sortBy([
-                fn (JobListing $a, JobListing $b): int => $b->accessibilityScore() <=> $a->accessibilityScore(),
-                fn (JobListing $a, JobListing $b): int => ($b->posted_at?->timestamp ?? 0) <=> ($a->posted_at?->timestamp ?? 0),
+            : $candidates->sortByDesc(fn (JobListing $job): array => [
+                $job->accessibilityScore(),
+                $job->posted_at?->timestamp ?? 0,
             ]);
         $jobs = $ranked->slice(($page - 1) * self::PAGE_SIZE, self::PAGE_SIZE)->values();
 
@@ -132,6 +133,8 @@ class JobsController extends Controller
             'directApplyOnly' => $directApplyOnly,
             'audience' => $audience,
             'sortByMatch' => $sortByMatch,
+            'noindex' => $q !== '' || $tag !== '' || $remoteType !== '' || $kenyaFriendly
+                || $freeOnly || $onlineWorkOnly || $directApplyOnly || $request->query('sort') === 'match',
             'hasProfile' => (bool) $profile,
             'isUnlocked' => $isUnlocked,
             'matchPercent' => $matchPercent,

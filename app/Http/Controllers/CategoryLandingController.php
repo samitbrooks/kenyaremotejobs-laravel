@@ -5,6 +5,8 @@ namespace App\Http\Controllers;
 use App\Models\JobListing;
 use App\Support\JobCategorySeo;
 use App\Support\Matching;
+use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\View\View;
 
@@ -12,41 +14,51 @@ class CategoryLandingController extends Controller
 {
     private const PAGE_SIZE = 20;
 
-    public function show(Request $request, string $slug): View
+    public function show(Request $request, string $slug): View|RedirectResponse
     {
+        if ($slug === 'online-jobs-for-students-kenya') {
+            return redirect()->route('jobs.category', [...$request->query(), 'slug' => 'student-jobs-kenya'], 301);
+        }
+
         $category = JobCategorySeo::find($slug);
 
         if (! $category) {
             abort(404);
         }
 
-        $searchTerms = $category['search_terms'];
+        $query = JobListing::visible()->where('kenya_friendly', true);
 
-        $query = JobListing::visible()->where(function ($query) use ($searchTerms) {
-            foreach ($searchTerms as $term) {
-                $query->orWhere('title', 'like', "%{$term}%")
-                    ->orWhere('description', 'like', "%{$term}%")
-                    ->orWhere('tags', 'like', "%{$term}%");
-            }
-        });
+        if ($slug === 'student-jobs-kenya') {
+            $query->whereJsonContains('audience_segments', 'students');
+        } else {
+            $searchTerms = $category['search_terms'];
+            $searchDescriptions = ! in_array($slug, [
+                'ai-training-annotation-kenya', 'entry-level-kenya', 'customer-support-kenya',
+            ], true);
+
+            $query->where(function (Builder $query) use ($searchTerms, $searchDescriptions): void {
+                foreach ($searchTerms as $term) {
+                    $query->orWhere('title', 'like', "%{$term}%")
+                        ->orWhere('tags', 'like', "%{$term}%");
+
+                    if ($searchDescriptions) {
+                        $query->orWhere('description', 'like', "%{$term}%");
+                    }
+                }
+            });
+        }
 
         $totalJobs = (clone $query)->count();
-        $totalKenyaFriendly = (clone $query)->where('kenya_friendly', true)->count();
 
-        $page = max(1, (int) $request->query('page', 1));
+        $page = filter_var($request->query('page', 1), FILTER_VALIDATE_INT);
         $totalPages = max(1, (int) ceil($totalJobs / self::PAGE_SIZE));
-        $page = min($page, $totalPages);
+        abort_if($page === false || $page < 1 || $page > $totalPages, 404);
 
         $jobs = (clone $query)->latest('posted_at')->get()
             ->sortByDesc(fn (JobListing $job): int => $job->accessibilityScore())
             ->slice(($page - 1) * self::PAGE_SIZE, self::PAGE_SIZE)->values();
 
-        // Fallback: If no direct matches, show latest visible listings so the page is never empty
-        if ($jobs->isEmpty()) {
-            $jobs = JobListing::visible()->latest('posted_at')->take(self::PAGE_SIZE)->get();
-        }
-
-        $allCategories = collect(JobCategorySeo::all())->except($slug)->values()->all();
+        $allCategories = collect(JobCategorySeo::all())->except([$slug, 'online-jobs-for-students-kenya'])->values()->all();
 
         $user = $request->user();
         $unlockedIds = $user && ! $user->hasActiveAccess()
@@ -67,7 +79,6 @@ class CategoryLandingController extends Controller
             'category' => $category,
             'jobs' => $jobs,
             'totalJobs' => $totalJobs,
-            'totalKenyaFriendly' => $totalKenyaFriendly,
             'page' => $page,
             'totalPages' => $totalPages,
             'allCategories' => $allCategories,

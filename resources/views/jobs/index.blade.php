@@ -41,12 +41,14 @@
     }
 
     $canonicalUrl = $page > 1 ? url('/jobs').'?page='.$page : url('/jobs');
-    if ($audience) {
+    if ($audience === 'students' && $page === 1) {
+        $canonicalUrl = route('jobs.category', ['slug' => 'student-jobs-kenya']);
+    } elseif ($audience) {
         $canonicalUrl = url('/jobs').'?audience='.$audience.($page > 1 ? '&page='.$page : '');
     }
 @endphp
 
-<x-layouts.app :title="$title" :description="$description" :canonical="$canonicalUrl">
+<x-layouts.app :title="$title" :description="$description" :canonical="$canonicalUrl" :noindex="$noindex">
     <script type="application/ld+json">{!! \App\Support\Seo::itemListJsonLd($jobs, $title, $description) !!}</script>
     <script type="application/ld+json">{!! \App\Support\Seo::jobsIndexBreadcrumbJsonLd($audience ? $title : null, $canonicalUrl) !!}</script>
     <div class="mx-auto max-w-6xl px-4 py-10 sm:px-6">
@@ -105,7 +107,7 @@
                     <a href="{{ url('/jobs?audience=students&q=assistant') }}" class="rounded-lg px-3.5 py-1 text-xs font-bold transition {{ str_contains(strtolower($q), 'assistant') ? 'bg-[#3444da] text-white shadow-xs' : 'bg-[#eef0fe] text-[#3444da] hover:bg-[#3444da] hover:text-white' }}">
                         Virtual Assistant
                     </a>
-                    <a href="{{ url('/remote-jobs/online-jobs-for-students-kenya') }}" class="rounded-lg bg-slate-900 text-white px-3.5 py-1 text-xs font-bold hover:bg-slate-800 transition sm:ml-auto">
+                    <a href="{{ route('jobs.category', ['slug' => 'student-jobs-kenya']) }}" class="rounded-lg bg-slate-900 text-white px-3.5 py-1 text-xs font-bold hover:bg-slate-800 transition sm:ml-auto">
                         Student FAQ & Salary Guide &rarr;
                     </a>
                 </div>

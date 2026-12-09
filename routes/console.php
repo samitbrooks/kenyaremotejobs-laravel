@@ -3,6 +3,7 @@
 use App\Services\GoogleIndexingService;
 use Illuminate\Foundation\Inspiring;
 use Illuminate\Support\Facades\Artisan;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Schedule;
 
 Artisan::command('inspire', function () {
@@ -106,3 +107,16 @@ foreach ($telegramBroadcastHoursUtc as $utcTime) {
         ->onOneServer()
         ->withoutOverlapping();
 }
+
+Schedule::call(function (): bool {
+    $exitCode = Artisan::call('seo:gsc-report', ['--compare' => true, '--days' => 7]);
+    Log::log($exitCode === 0 ? 'info' : 'warning', 'Weekly Google Search Console comparison', [
+        'report' => Artisan::output(),
+    ]);
+
+    return $exitCode === 0;
+})
+    ->name('seo:gsc-weekly')
+    ->weeklyOn(1, '06:30')
+    ->onOneServer()
+    ->withoutOverlapping();

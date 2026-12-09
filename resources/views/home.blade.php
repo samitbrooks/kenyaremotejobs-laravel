@@ -126,8 +126,8 @@
                 <div class="mt-5 flex flex-wrap items-center justify-center gap-1.5 text-xs">
                     <span class="font-bold text-slate-400 uppercase tracking-wider text-[11px] mr-1">Trending:</span>
                     <a href="{{ url('/remote-jobs/transcription-translation-kenya') }}" class="jobs-skill-pill hover:border-[#3444da] hover:text-[#3444da] shadow-2xs">Transcription</a>
-                    <a href="{{ url('/jobs?audience=students&q=annotation') }}" class="jobs-skill-pill hover:border-[#3444da] hover:text-[#3444da] shadow-2xs">Data Annotation</a>
-                    <a href="{{ url('/jobs?audience=students') }}" class="jobs-skill-pill hover:border-[#3444da] hover:text-[#3444da] shadow-2xs">Student &amp; Campus</a>
+                    <a href="{{ route('jobs.category', ['slug' => 'ai-training-annotation-kenya']) }}" class="jobs-skill-pill hover:border-[#3444da] hover:text-[#3444da] shadow-2xs">AI Training &amp; Data Annotation</a>
+                    <a href="{{ route('jobs.category', ['slug' => 'student-jobs-kenya']) }}" class="jobs-skill-pill hover:border-[#3444da] hover:text-[#3444da] shadow-2xs">Student &amp; Campus</a>
                     <a href="{{ url('/remote-jobs/ai-training-annotation-kenya') }}" class="jobs-skill-pill hover:border-[#3444da] hover:text-[#3444da] shadow-2xs">AI Training &amp; RLHF</a>
                     <a href="{{ url('/remote-jobs/writing-content-kenya') }}" class="jobs-skill-pill hover:border-[#3444da] hover:text-[#3444da] shadow-2xs">Writing &amp; Content</a>
                     <a href="{{ url('/remote-jobs/customer-support-kenya') }}" class="jobs-skill-pill hover:border-[#3444da] hover:text-[#3444da] shadow-2xs">Customer Support</a>
@@ -227,7 +227,7 @@
             <a href="{{ url('/remote-jobs/ai-training-annotation-kenya') }}" class="jobs-skill-pill hover:border-[#3444da] hover:text-[#3444da]">
                 AI Model Training &amp; Annotation
             </a>
-            <a href="{{ url('/jobs?audience=students') }}" class="jobs-skill-pill hover:border-[#3444da] hover:text-[#3444da]">
+            <a href="{{ route('jobs.category', ['slug' => 'student-jobs-kenya']) }}" class="jobs-skill-pill hover:border-[#3444da] hover:text-[#3444da]">
                 Student &amp; Campus Friendly
             </a>
             <a href="{{ url('/remote-jobs/writing-content-kenya') }}" class="jobs-skill-pill hover:border-[#3444da] hover:text-[#3444da]">

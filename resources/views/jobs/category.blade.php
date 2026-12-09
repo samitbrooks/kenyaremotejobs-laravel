@@ -92,14 +92,14 @@
                         Real-time listings from global companies that hire remote talent living in Kenya.
                     </p>
                 </div>
-                <a href="{{ url('/jobs') }}" class="text-sm font-semibold text-[#3444da] hover:underline">
-                    View all 800+ jobs &rarr;
+                <a href="{{ route('jobs.index', ['kenyaFriendly' => 'true']) }}" class="text-sm font-semibold text-[#3444da] hover:underline">
+                    Browse jobs open to Kenya &rarr;
                 </a>
             </div>
 
             @if ($jobs->isEmpty())
                 <p class="mt-8 rounded-2xl border border-slate-200 bg-white p-8 text-center text-slate-500">
-                    No active {{ $category['name'] }} listings right this second. Check back shortly as new roles sync hourly.
+                    There are no open {{ $category['name'] }} listings right now. Explore related categories below.
                 </p>
             @else
                 <div class="mt-6 space-y-3">

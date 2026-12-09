@@ -11,12 +11,13 @@
     $hourlyFormatted = \App\Support\SalaryEstimate::formatHourly($hourly);
     $displayCompany = $isFreeApplication ? $job->company : '';
     $title = $job->title." — Remote Job".($job->kenya_friendly ? ' (Kenya-Friendly)' : '');
+    $jobPosting = $isExpired ? null : \App\Support\Seo::jobPostingJsonLd($job, $isFreeApplication);
     $preview = \App\Support\Format::truncate($plainDescription, 155);
 @endphp
 
 <x-layouts.app :title="$title" :description="$preview" :canonical="url('/jobs/'.$job->id)" :noindex="$isExpired">
-    @if (! $isExpired)
-        <script type="application/ld+json">{!! \App\Support\Seo::jobPostingJsonLd($job) !!}</script>
+    @if ($jobPosting !== null)
+        <script type="application/ld+json">{!! $jobPosting !!}</script>
     @endif
     <script type="application/ld+json">{!! \App\Support\Seo::breadcrumbJsonLd($job) !!}</script>
 

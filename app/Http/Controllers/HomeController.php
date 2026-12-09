@@ -28,9 +28,9 @@ class HomeController extends Controller
             $candidates = JobListing::visible()->where('kenya_friendly', true)->get();
             $onlineWork = $candidates->filter(fn (JobListing $job): bool => $job->isAccessibleOnlineWork());
             $feed = ($onlineWork->isNotEmpty() ? $onlineWork : $candidates)
-                ->sortBy([
-                    fn (JobListing $a, JobListing $b): int => $b->accessibilityScore() <=> $a->accessibilityScore(),
-                    fn (JobListing $a, JobListing $b): int => ($b->posted_at?->timestamp ?? 0) <=> ($a->posted_at?->timestamp ?? 0),
+                ->sortByDesc(fn (JobListing $job): array => [
+                    $job->accessibilityScore(),
+                    $job->posted_at?->timestamp ?? 0,
                 ])->take(12)->values();
         }
 

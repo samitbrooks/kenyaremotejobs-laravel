@@ -4,6 +4,8 @@ namespace App\Console\Commands;
 
 use App\Models\JobListing;
 use App\Services\GoogleIndexingService;
+use App\Services\ProConversion;
+use App\Support\Seo;
 use Illuminate\Console\Attributes\Description;
 use Illuminate\Console\Attributes\Signature;
 use Illuminate\Console\Command;
@@ -12,7 +14,7 @@ use Illuminate\Console\Command;
 #[Description('Push job posting URLs directly to Google Indexing API for rapid crawling and indexing')]
 class GoogleIndexJobsCommand extends Command
 {
-    public function handle(GoogleIndexingService $indexingService): int
+    public function handle(GoogleIndexingService $indexingService, ProConversion $conversion): int
     {
         $type = (string) $this->option('type');
         $dryRun = (bool) $this->option('dry-run');
@@ -26,13 +28,12 @@ class GoogleIndexJobsCommand extends Command
                 ? 'https://kenyaremotejobs.com'
                 : config('site.url');
 
-            // Select visible jobs ordered by latest posted
-            $urls = JobListing::visible()
-                ->latest('posted_at')
-                ->take($limit)
-                ->pluck('id')
-                ->map(fn ($id) => "{$urlPrefix}/jobs/{$id}")
-                ->all();
+            $urls = (int) config('jobs.free_application_test_percentage') >= 100
+                ? JobListing::visible()->where('kenya_friendly', true)->where('posted_at', '>=', now()->subDays(7))
+                    ->orderByDesc('posted_at')->orderBy('id')->lazy()
+                    ->filter(fn (JobListing $job): bool => $conversion->eligible($job) && Seo::jobPostingJsonLd($job, true) !== null)
+                    ->take($limit)->map(fn (JobListing $job): string => "{$urlPrefix}/jobs/{$job->id}")->all()
+                : [];
         }
 
         $this->info(sprintf('Preparing to submit %d URL(s) to Google Indexing API [Type: %s]...', count($urls), $type));
@@ -42,6 +43,12 @@ class GoogleIndexJobsCommand extends Command
             foreach ($urls as $url) {
                 $this->line("  [DRY-RUN] {$url}");
             }
+
+            return self::SUCCESS;
+        }
+
+        if ($urls === []) {
+            $this->line('No job postings eligible for automatic submission.');
 
             return self::SUCCESS;
         }
